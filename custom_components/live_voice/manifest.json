@@ -1,0 +1,14 @@
+{
+  "domain": "live_voice",
+  "name": "Live Voice",
+  "codeowners": ["@rvweert"],
+  "config_flow": true,
+  "dependencies": ["http", "conversation"],
+  "documentation": "https://github.com/rvweert/ha-live-voice",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/rvweert/ha-live-voice/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

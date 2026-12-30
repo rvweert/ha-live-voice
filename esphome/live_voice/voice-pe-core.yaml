@@ -1,0 +1,218 @@
+# Live Voice on the Home Assistant Voice PE: the wake word opens a Live Voice
+# session instead of the Assist pipeline. Everything else stays stock: the
+# centre button starts the stock assistant, but during a Live session it is a
+# stop button.
+#
+# Do not include this file directly. Use one of:
+#   voice-pe.yaml in the root of the repository, straight from GitHub
+#   voice-pe-live.yaml in this folder, from a local copy
+#
+# Needs the substitution live_voice_url, and live_voice_token in secrets.yaml.
+
+speaker:
+  # A third input on the stock mixer, so Live audio never fights with
+  # announcements or media for a speaker.
+  - id: !extend mixing_speaker
+    source_speakers:
+      - id: live_mixing_input
+  - platform: resampler
+    id: live_resampling_speaker
+    output_speaker: live_mixing_input
+    sample_rate: 48000
+    bits_per_sample: 16
+
+live_voice:
+  id: live
+  url: ${live_voice_url}
+  token: !secret live_voice_token
+  microphone:
+    microphone: i2s_mics
+    # The XMOS chip offers two outputs. Channel 0 ends in automatic gain
+    # control, which turns up room noise and leftover speaker echo until a
+    # live model hears speech in it. Channel 1 stops after echo cancellation
+    # and noise suppression; the wake word uses it with the same gain.
+    channels: 1
+    # Speech at conversation distance then arrives around 400-3000 (mean
+    # absolute sample value). With 4 or 8 the models often heard no speech.
+    gain_factor: 64
+  speaker: live_resampling_speaker
+  # Overridden at boot and at runtime by the "Full duplex" switch below.
+  mute_while_speaking: false
+  # Audio held back before playback starts, to ride out late network packets.
+  jitter_buffer: 150ms
+  on_start:
+    - mixer_speaker.apply_ducking:
+        id: media_mixing_input
+        decibel_reduction: 20
+        duration: 0.0s
+    - lambda: id(voice_assistant_phase) = ${voice_assist_waiting_for_command_phase_id};
+    - script.execute: control_leds
+    # "stop" (the stock model, recognised on the device) ends the conversation
+    # at any point in the session, also while the assistant is talking.
+    - micro_wake_word.enable_model: stop
+  on_listening:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_listening_for_command_phase_id};
+    - script.execute: control_leds
+  on_speaking:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
+    - script.execute: control_leds
+  on_error:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_error_phase_id};
+    - script.execute: control_leds
+    - delay: 1s
+  on_end:
+    - micro_wake_word.disable_model: stop
+    - mixer_speaker.apply_ducking:
+        id: media_mixing_input
+        decibel_reduction: 0
+        duration: 1.0s
+    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+    - script.execute: control_leds
+
+globals:
+  - id: detected_stop
+    type: bool
+    initial_value: 'false'
+
+switch:
+  # On: the microphone stays open while the assistant speaks, so you can
+  # interrupt it. Off: the microphone is muted during replies (half duplex),
+  # for when the assistant hears and interrupts itself.
+  - platform: template
+    id: live_full_duplex
+    name: "Full duplex"
+    icon: mdi:account-voice
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - lambda: id(live).set_mute_while_speaking(false);
+    on_turn_off:
+      - lambda: id(live).set_mute_while_speaking(true);
+  # Only matters with Full duplex on. On: the device holds the microphone back
+  # during replies until you are clearly louder than the leftover speaker echo.
+  # Off: the model hears the microphone throughout; measured on this device the
+  # echo is enough for it to interrupt itself.
+  - platform: template
+    id: live_echo_gate
+    name: "Echo gate"
+    icon: mdi:gate
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - lambda: id(live).set_echo_gate(true);
+    on_turn_off:
+      - lambda: id(live).set_echo_gate(false);
+
+number:
+  # With the echo gate on: how loud the microphone must be during a reply
+  # before it counts as you talking. A floor under the barge-in ratio below,
+  # which normally decides. Raise it if silence between words lets echo in.
+  - platform: template
+    id: live_barge_in_level
+    name: "Barge-in level"
+    icon: mdi:account-voice
+    entity_category: config
+    optimistic: true
+    # Not restored: the previous slider's stored value was clamped to 20 after
+    # a reboot. Set it on the device page if 100 does not suit the room.
+    restore_value: false
+    initial_value: 100
+    min_value: 20
+    max_value: 600
+    step: 10
+    on_value:
+      - lambda: id(live).set_barge_in_level(x);
+  # How much louder than the leftover speaker echo you must be to interrupt a
+  # reply. Lower: easier to interrupt, but at some point the device hears its
+  # own voice as an interruption again. The device log line "Mic during reply"
+  # shows the measured levels.
+  - platform: template
+    id: live_barge_in_ratio
+    name: "Barge-in ratio"
+    icon: mdi:account-voice
+    entity_category: config
+    optimistic: true
+    restore_value: false
+    initial_value: 2.3
+    min_value: 1.0
+    max_value: 5.0
+    step: 0.1
+    on_value:
+      - lambda: id(live).set_barge_in_ratio(x);
+
+binary_sensor:
+  # Stock on_press is a list; this is appended to it.
+  - id: !extend center_button
+    on_press:
+      - if:
+          condition:
+            live_voice.is_running: live
+          then:
+            - live_voice.stop: live
+            # Borrow the stock guard: its single-click handler does nothing
+            # while color_changed is set, so this press does not also start
+            # the Assist pipeline (which would open a second conversation).
+            - lambda: id(color_changed) = true;
+            - delay: 1s
+            - lambda: id(color_changed) = false;
+
+micro_wake_word:
+  # Written as a mapping on purpose: the stock value is a list, and a value of
+  # a different type replaces it instead of being appended.
+  on_wake_word_detected:
+    then:
+      # The model reports "Stop" with a capital; compare case-insensitively.
+      - lambda: |-
+          std::string word = wake_word;
+          for (auto &c : word) c = std::tolower(c);
+          id(detected_stop) = (word == "stop");
+      - if:
+          condition:
+            and:
+              - lambda: return id(detected_stop);
+              - live_voice.is_running: live
+          then:
+            # "stop" ends the conversation at once, also mid-reply.
+            - live_voice.stop: live
+      # While a conversation runs, the wake word is ignored: the model is
+      # already listening, and a word like "oké" can sound like a wake word.
+      - if:
+          condition:
+            and:
+              - lambda: return !id(detected_stop);
+              - not:
+                  live_voice.is_running: live
+              - switch.is_off: master_mute_switch
+          then:
+            - if:
+                condition:
+                  switch.is_on: timer_ringing
+                then:
+                  - switch.turn_off: timer_ringing
+                else:
+                  - if:
+                      condition:
+                        voice_assistant.is_running:
+                      then:
+                        - voice_assistant.stop:
+                      else:
+                        - if:
+                            condition:
+                              media_player.is_announcing:
+                                id: external_media_player
+                            then:
+                              - media_player.stop:
+                                  announcement: true
+                                  id: external_media_player
+                            else:
+                              - live_voice.start: live
+                              - if:
+                                  condition:
+                                    switch.is_on: wake_sound
+                                  then:
+                                    - script.execute:
+                                        id: play_sound
+                                        priority: true
+                                        sound_file: "wake_word_triggered_sound"

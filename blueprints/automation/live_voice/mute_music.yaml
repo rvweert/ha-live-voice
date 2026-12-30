@@ -1,0 +1,72 @@
+blueprint:
+  name: "Live Voice: mute music during a conversation"
+  description: >-
+    Mutes the chosen speakers while a Voice PE listens or speaks, as far as they
+    are playing, and unmutes them afterwards. Muting keeps the real volume, so
+    "a bit softer" and "stop the music" work as expected.
+  domain: automation
+  source_url: https://github.com/rvweert/ha-live-voice/blob/main/blueprints/automation/live_voice/mute_music.yaml
+  input:
+    satellites:
+      name: Voice PE
+      description: The devices whose conversations mute the music.
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: esphome
+    speakers:
+      name: Speakers
+      description: The speakers close enough to be in the way.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: media_player
+              supported_features:
+                - media_player.MediaPlayerEntityFeature.VOLUME_MUTE
+
+mode: parallel
+max: 5
+
+variables:
+  satellites: !input satellites
+  speakers: !input speakers
+
+triggers:
+  - trigger: event
+    event_type: live_voice_session_started
+
+conditions:
+  - "{{ trigger.event.data.device_id in satellites }}"
+
+actions:
+  - variables:
+      session_device: "{{ trigger.event.data.device_id }}"
+      to_mute: >-
+        {{ expand(speakers) | selectattr('state', 'eq', 'playing')
+           | rejectattr('attributes.is_volume_muted', 'eq', true)
+           | map(attribute='entity_id') | list }}
+  - condition: "{{ to_mute | count > 0 }}"
+  # Wait next to the muting, not after it: a session can end before the
+  # speakers have answered.
+  - parallel:
+      - action: media_player.volume_mute
+        target:
+          entity_id: "{{ to_mute }}"
+        data:
+          is_volume_muted: true
+        continue_on_error: true
+      - wait_for_trigger:
+          - trigger: event
+            event_type: live_voice_session_ended
+            event_data:
+              device_id: "{{ session_device }}"
+        timeout:
+          minutes: 10
+        continue_on_timeout: true
+  - action: media_player.volume_mute
+    target:
+      entity_id: "{{ to_mute }}"
+    data:
+      is_volume_muted: false

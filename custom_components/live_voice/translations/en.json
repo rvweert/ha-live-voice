@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Live Voice",
+        "description": "Full-duplex voice sessions for satellites through OpenAI gpt-live or Google Gemini Live. Enter the key for the provider you select; the other key is optional.",
+        "data": {
+          "provider": "Provider",
+          "api_key": "OpenAI API key",
+          "gemini_api_key": "Google Gemini API key",
+          "model": "OpenAI live model",
+          "backend_model": "OpenAI backend model (reasoning and tools)",
+          "voice": "OpenAI voice",
+          "gemini_model": "Gemini live model",
+          "gemini_voice": "Gemini voice",
+          "language": "Spoken language",
+          "idle_timeout": "Close the session after this many seconds of silence",
+          "history_hours": "Remember conversations for this many hours, per room (0 = off, forgets everything)",
+          "instructions": "Live prompt (leave empty for the default)",
+          "web_search": "Web search (OpenAI web_search / Google Search grounding)",
+          "llm_apis": "Tools from (Assist and MCP servers)"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Live Voice is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Live Voice settings",
+        "data": {
+          "provider": "Provider",
+          "api_key": "OpenAI API key",
+          "gemini_api_key": "Google Gemini API key",
+          "model": "OpenAI live model",
+          "backend_model": "OpenAI backend model (reasoning and tools)",
+          "voice": "OpenAI voice",
+          "gemini_model": "Gemini live model",
+          "gemini_voice": "Gemini voice",
+          "language": "Spoken language",
+          "idle_timeout": "Close the session after this many seconds of silence",
+          "history_hours": "Remember conversations for this many hours, per room (0 = off, forgets everything)",
+          "instructions": "Live prompt (leave empty for the default)",
+          "web_search": "Web search (OpenAI web_search / Google Search grounding)",
+          "llm_apis": "Tools from (Assist and MCP servers)"
+        }
+      }
+    }
+  }
+}

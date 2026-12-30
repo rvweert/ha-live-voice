@@ -1,0 +1,18 @@
+# Live Voice for the Home Assistant Voice PE, straight from GitHub. See the
+# README for the full steps. In the device YAML:
+#
+#   substitutions:
+#     live_voice_url: ws://<home assistant>:8123/api/live_voice/ws?device_id=<device id>
+#   packages:
+#     live_voice: github://rvweert/ha-live-voice/voice-pe.yaml@main
+
+packages:
+  core: !include esphome/live_voice/voice-pe-core.yaml
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/rvweert/ha-live-voice
+      ref: main
+      path: esphome/live_voice/components
+    components: [live_voice]

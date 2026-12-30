@@ -1,0 +1,18 @@
+# Compile check only, with placeholder credentials. Not for flashing.
+substitutions:
+  name: voice-pe-live-build-test
+  friendly_name: Voice PE Live build test
+  live_voice_url: ws://homeassistant.local:8123/api/live_voice/ws
+packages:
+  stock: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml
+  live: !include live_voice/voice-pe-live.yaml
+esphome:
+  name: ${name}
+  name_add_mac_suffix: false
+  friendly_name: ${friendly_name}
+api:
+  encryption:
+    key: "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="
+wifi:
+  ssid: placeholder
+  password: placeholder1

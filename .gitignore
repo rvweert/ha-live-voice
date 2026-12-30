@@ -1,0 +1,22 @@
+# Private notes, tools, recordings and models of one particular house
+local/
+
+# Secrets
+.env*
+secrets.yaml
+
+# Recordings, models and logs
+*.wav
+*.aiff
+*.mp3
+*.flac
+*.tflite
+*.h5
+*.onnx
+*.log
+
+.venv*/
+__pycache__/
+.pytest_cache/
+.esphome/
+.DS_Store

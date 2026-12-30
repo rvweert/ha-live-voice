@@ -1,0 +1,16 @@
+# Live Voice from a local copy, for development. Copy this folder to
+# <esphome config>/live_voice/ and add to the device YAML:
+#
+#   substitutions:
+#     live_voice_url: ws://<home assistant>:8123/api/live_voice/ws?device_id=<device id>
+#   packages:
+#     live: !include live_voice/voice-pe-live.yaml
+
+packages:
+  core: !include voice-pe-core.yaml
+
+external_components:
+  - source:
+      type: local
+      path: live_voice/components
+    components: [live_voice]
