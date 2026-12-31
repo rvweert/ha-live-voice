@@ -1,7 +1,10 @@
 aiohttp
 pytest
 pytest-asyncio
-pytest-homeassistant-custom-component
+pytest-homeassistant-custom-component==0.13.375
 hassil
 home-assistant-intents
 gazetteer-matcher
+# The test package patches Bluetooth internals: keep the version that its
+# Home Assistant release (2026.10.4) uses.
+habluetooth==7.1.2
